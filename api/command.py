@@ -90,6 +90,41 @@ LANG_CODES = {
 }
 
 
+ACRONYMS = {
+    "cpu": "CPU stands for **Central Processing Unit**. It is the primary hardware component of a computer that executes instructions, performs arithmetic/logic operations, and controls system operations.",
+    "gpu": "GPU stands for **Graphics Processing Unit**. It is a specialized processor designed for parallel computation, graphics rendering, and AI/machine learning workloads.",
+    "ram": "RAM stands for **Random Access Memory**. It is volatile high-speed memory used by a computer to store actively running programs and data.",
+    "rom": "ROM stands for **Read-Only Memory**. It is non-volatile memory that permanently stores essential firmware such as the system bootloader.",
+    "http": "HTTP stands for **Hypertext Transfer Protocol**, the foundational protocol used for transferring web pages and data over the internet.",
+    "https": "HTTPS stands for **Hypertext Transfer Protocol Secure**, which encrypts HTTP communication using TLS/SSL.",
+    "api": "API stands for **Application Programming Interface**, a set of rules and endpoints that allows different software applications to communicate with each other.",
+    "sql": "SQL stands for **Structured Query Language**, the standard language used to store, query, and manage relational databases.",
+    "html": "HTML stands for **HyperText Markup Language**, the standard markup language used to structure content on web pages.",
+    "css": "CSS stands for **Cascading Style Sheets**, used to style and lay out HTML web pages.",
+    "url": "URL stands for **Uniform Resource Locator**, the web address used to locate a resource on the internet.",
+    "dns": "DNS stands for **Domain Name System**, which translates human-readable domain names (like google.com) into IP addresses.",
+    "os": "OS stands for **Operating System** (such as Windows, Linux, or macOS), which manages computer hardware and software resources.",
+    "ai": "AI stands for **Artificial Intelligence**, the simulation of human intelligence processes by computer systems.",
+    "ml": "ML stands for **Machine Learning**, a subset of AI where systems learn patterns from data without explicit step-by-step programming.",
+    "llm": "LLM stands for **Large Language Model**, an AI model trained on vast text datasets to understand and generate human language.",
+    "rag": "RAG stands for **Retrieval-Augmented Generation**, a technique that retrieves relevant external documents and feeds them to an AI model for accurate, grounded answers.",
+    "ide": "IDE stands for **Integrated Development Environment**, a software suite combining a code editor, debugger, and build tools.",
+    "usb": "USB stands for **Universal Serial Bus**, an industry standard for connecting and powering peripheral devices.",
+    "ssd": "SSD stands for **Solid-State Drive**, a fast non-volatile storage device using flash memory with no moving parts.",
+    "hdd": "HDD stands for **Hard Disk Drive**, an electro-mechanical data storage device using spinning magnetic platters.",
+    "vpn": "VPN stands for **Virtual Private Network**, which creates an encrypted network tunnel over the internet for privacy and security.",
+    "iot": "IoT stands for **Internet of Things**, a network of physical devices embedded with sensors and software that exchange data over the internet.",
+    "dbms": "DBMS stands for **Database Management System**, software used to create, manage, and query databases.",
+    "oop": "OOP stands for **Object-Oriented Programming**, a programming paradigm organized around objects and classes.",
+    "json": "JSON stands for **JavaScript Object Notation**, a lightweight text format for storing and exchanging structured data.",
+    "rest": "REST stands for **Representational State Transfer**, an architectural style for designing networked web APIs.",
+    "gui": "GUI stands for **Graphical User Interface**, allowing users to interact with software using visual icons and windows.",
+    "cli": "CLI stands for **Command-Line Interface**, a text-based interface for executing commands in a terminal.",
+    "ip": "IP stands for **Internet Protocol**, the addressing system that routes data packets across networks.",
+    "tcp": "TCP stands for **Transmission Control Protocol**, a reliable connection-oriented protocol for transmitting data over networks.",
+}
+
+
 def _extract_language_and_topic(query: str):
     """Extracts target language code (if requested) and clean topic from natural queries."""
     text = query.strip()
@@ -103,12 +138,15 @@ def _extract_language_and_topic(query: str):
 
     # Strip conversational filler prefixes & suffixes
     text = re.sub(
-        r"^(?:what\s+is|what\s+are|who\s+is|explain\s+me|explain|tell\s+me\s+about|define|describe|how\s+does)\s+(?:a|an|the)?\s*",
+        r"^(?:what\s+is\s+the\s+full\s+form\s+of|what\s+is\s+full\s+form\s+of|full\s+form\s+of|"
+        r"what\s+does|abbreviation\s+of|meaning\s+of|what\s+is\s+the\s+meaning\s+of|"
+        r"what\s+is|what\s+are|who\s+is|explain\s+me|explain|tell\s+me\s+about|define|describe|"
+        r"how\s+does|uses\s+of|advantages\s+of|examples\s+of)\s+(?:(?:a|an|the)\b\s*)?",
         "",
         text,
         flags=re.IGNORECASE,
     )
-    text = re.sub(r"\b(?:explain\s+me|explain|please|in\s+detail|simply)\b", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:stand\s+for|stands\s+for|full\s+form|explain\s+me|explain|please|in\s+detail|simply)\b", "", text, flags=re.IGNORECASE)
     clean_topic = re.sub(r"\s+", " ", text).strip(" ?.!\"',")
     return clean_topic, target_lang
 
@@ -158,6 +196,22 @@ def _fetch_wikipedia_summary(topic: str) -> str:
     except Exception:
         pass
 
+    # 2. Wikipedia full-text search fallback (handles natural phrasing)
+    if len(candidates) <= 1:
+        try:
+            q_enc = urllib.parse.quote(clean_topic)
+            ft_url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={q_enc}&srlimit=3&format=json"
+            req = urllib.request.Request(ft_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                if resp.status == 200:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    for item in data.get("query", {}).get("search", []):
+                        t = item.get("title")
+                        if t and t not in candidates:
+                            candidates.append(t)
+        except Exception:
+            pass
+
     for title in candidates:
         try:
             encoded = urllib.parse.quote(title.replace(" ", "_"))
@@ -174,6 +228,19 @@ def _fetch_wikipedia_summary(topic: str) -> str:
                         return " ".join(sentences[:2])
         except Exception:
             continue
+
+    # 3. DuckDuckGo Instant Answer API fallback
+    try:
+        q_enc = urllib.parse.quote_plus(clean_topic)
+        ddg_url = f"https://api.duckduckgo.com/?q={q_enc}&format=json&no_html=1&skip_disambig=1"
+        req = urllib.request.Request(ddg_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                if data.get("AbstractText"):
+                    return data["AbstractText"].strip()
+    except Exception:
+        pass
     return ""
 
 
@@ -396,15 +463,18 @@ def handle_command():
             "action_taken": False,
         })
 
-    # 9. Built-in Knowledge Base & Wikipedia + Multilingual Translation Fallback
+    # 9. Acronym / Full-Form, Knowledge Base & Wikipedia + Multilingual Translation Fallback
     clean_topic, target_lang = _extract_language_and_topic(cleaned)
     lower_topic = clean_topic.lower()
 
     answer = None
-    for key, val in KNOWLEDGE_BASE.items():
-        if key in lower_topic or key in cleaned.lower():
-            answer = val
-            break
+    if lower_topic in ACRONYMS:
+        answer = ACRONYMS[lower_topic]
+    else:
+        for key, val in KNOWLEDGE_BASE.items():
+            if key in lower_topic or key in cleaned.lower():
+                answer = val
+                break
 
     if not answer:
         answer = _fetch_wikipedia_summary(clean_topic or cleaned)
