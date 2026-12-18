@@ -763,13 +763,28 @@
         }
 
         if (!usedStream) {
-          const res = await fetch('/api/command', {
+          let res = await fetch('/api/command', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ command: cmd, history: chatHistory.slice(-8) }),
             signal: abortController.signal
           });
-          const data = await res.json();
+          if (!res.ok) {
+            // Fallback to live Vercel API if hosted on static edge (e.g. workers.dev)
+            res = await fetch('https://jarvis-sigma-blue-29.vercel.app/api/command', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ command: cmd, history: chatHistory.slice(-8) }),
+              signal: abortController.signal
+            });
+          }
+          const rawText = await res.text();
+          let data;
+          try {
+            data = rawText ? JSON.parse(rawText) : { response: 'Empty response from server.' };
+          } catch (pe) {
+            data = { response: rawText || 'Invalid response format.' };
+          }
           let reply = data.response || 'Action processed.';
           if (data.action) {
             if (data.action.type === 'open_url' && data.action.url) {
@@ -1016,7 +1031,10 @@
 
     async function fetchTelemetry() {
       try {
-        const res = await fetch('/api/telemetry');
+        let res = await fetch('/api/telemetry');
+        if (!res.ok) {
+          res = await fetch('https://jarvis-sigma-blue-29.vercel.app/api/telemetry');
+        }
         const data = await res.json();
         document.getElementById('cpu-val').innerText = data.cpu_percent + '%';
         document.getElementById('ram-val').innerText = `${data.ram_used_gb} / ${data.ram_total_gb} GB (${data.ram_percent}%)`;
