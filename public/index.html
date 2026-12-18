@@ -1,663 +1,1026 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JARVIS — AI Virtual Assistant & Automation Tool</title>
+  <title>JARVIS — Next-Generation Conversational AI Platform</title>
+  <!-- Markdown, Syntax Highlighting & Math Rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
+    :root {
+      --bg-primary: #070B14;
+      --bg-sidebar: #0A101F;
+      --bg-surface: #0D1527;
+      --bg-input: #0B1222;
+      --bg-user: #162238;
+      --bg-assistant: #0D1B31;
+      --border: #1E293B;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --accent: #00F0FF;
+      --accent-blue: #0070F3;
+      --green: #00FFA3;
+      --red: #FF0055;
+    }
+    html[data-theme="light"] {
+      --bg-primary: #F8FAFC;
+      --bg-sidebar: #F1F5F9;
+      --bg-surface: #FFFFFF;
+      --bg-input: #FFFFFF;
+      --bg-user: #E2E8F0;
+      --bg-assistant: #F8FAFC;
+      --border: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-muted: #475569;
+      --accent: #0284C7;
+      --accent-blue: #2563EB;
+      --green: #059669;
+      --red: #DC2626;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #070B14;
-      color: #F8FAFC;
+      background: var(--bg-primary);
+      color: var(--text-primary);
       font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-      min-height: 100vh;
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+    /* Sidebar */
+    aside.sidebar {
+      width: 280px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      overflow-x: hidden;
-    }
-    header {
-      background: rgba(13, 21, 39, 0.85);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid #1E293B;
-      padding: 14px 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand h1 {
-      font-size: 1.3rem;
-      font-weight: 800;
-      color: #00F0FF;
-      letter-spacing: 2px;
-      text-shadow: 0 0 15px rgba(0,240,255,0.4);
-    }
-    .badge {
-      font-size: 0.75rem;
-      padding: 3px 8px;
-      border-radius: 12px;
-      background: #111A2E;
-      border: 1px solid #1E293B;
-      color: #94A3B8;
-    }
-    .status-pills {
-      display: flex;
+      padding: 14px;
       gap: 10px;
-      align-items: center;
+      transition: transform 0.2s ease;
+      z-index: 40;
     }
-    .pill {
-      font-size: 0.8rem;
-      font-weight: 700;
-      padding: 5px 14px;
-      border-radius: 20px;
-      background: #0F172A;
-      border: 1px solid #334155;
+    .brand-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
     }
-    .pill .dot {
-      width: 8px;
-      height: 8px;
+    .brand-row img {
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: #00FFA3;
-      box-shadow: 0 0 8px #00FFA3;
-    }
-    .main-grid {
-      display: grid;
-      grid-template-columns: 360px 1fr;
-      gap: 20px;
-      padding: 20px 28px;
-      flex: 1;
-    }
-    @media(max-width: 900px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
-    .glass-card {
-      background: #0D1527;
-      border: 1px solid #1E293B;
-      border-radius: 14px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-    }
-    .avatar-wrapper {
-      position: relative;
-      width: 220px;
-      height: 220px;
-      margin: 10px auto;
-    }
-    .avatar-img {
-      width: 140px;
-      height: 140px;
-      border-radius: 50%;
-      position: absolute;
-      top: 40px;
-      left: 40px;
+      border: 1.5px solid var(--accent);
       object-fit: cover;
-      box-shadow: 0 0 25px rgba(0,240,255,0.35);
-      border: 2px solid #00F0FF;
     }
-    canvas#hud-canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 220px;
-      height: 220px;
-    }
-    canvas#wave-canvas {
-      width: 100%;
-      height: 75px;
-      background: #070B14;
-      border-radius: 8px;
-      border: 1px solid #1E293B;
-      margin-top: 12px;
-    }
-    .btn-mic {
-      background: #00F0FF;
-      color: #070B14;
+    .brand-row h1 {
+      font-size: 1.05rem;
       font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 1.5px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #070B14;
       border: none;
       border-radius: 8px;
-      padding: 12px;
-      cursor: pointer;
-      font-size: 0.95rem;
-      margin-top: 14px;
-      transition: all 0.2s;
-      box-shadow: 0 0 15px rgba(0,240,255,0.3);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-    }
-    .btn-mic.listening {
-      background: #FF0055;
-      color: #FFF;
-      box-shadow: 0 0 20px rgba(255,0,85,0.6);
-      animation: pulse 1s infinite;
-    }
-    @keyframes pulse {
-      0% { opacity: 1; }
-      50% { opacity: 0.75; }
-      100% { opacity: 1; }
-    }
-    .btn-mic:hover {
-      transform: translateY(-2px);
-    }
-    .telemetry-card {
-      background: #070B14;
-      border: 1px solid #1E293B;
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 16px;
-      font-size: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .telemetry-card span { color: #00F0FF; font-weight: 700; }
-    .chips-section {
-      margin-top: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .chip {
-      background: #111A2E;
-      border: 1px solid #1E293B;
-      color: #E2E8F0;
-      padding: 8px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      text-align: left;
-      transition: all 0.15s;
-    }
-    .chip:hover {
-      background: #1E293B;
-      border-color: #00F0FF;
-      color: #00F0FF;
-    }
-    .chat-container {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-    .chat-header {
-      font-size: 0.95rem;
+      padding: 9px 12px;
       font-weight: 700;
-      color: #00F0FF;
-      letter-spacing: 1px;
-      margin-bottom: 12px;
+      cursor: pointer;
+      font-size: 0.88rem;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
-    .chat-messages {
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .search-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      width: 100%;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .conv-list {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding-right: 6px;
-      max-height: 540px;
+      gap: 4px;
     }
-    .bubble {
-      padding: 12px 16px;
-      border-radius: 12px;
-      max-width: 80%;
-      font-size: 0.95rem;
-      line-height: 1.5;
-    }
-    .bubble.user {
-      align-self: flex-end;
-      background: #1E293B;
-      border: 1px solid #334155;
-      color: #F8FAFC;
-    }
-    .bubble.jarvis {
-      align-self: flex-start;
-      background: #0F213A;
-      border: 1px solid #0284C7;
-      color: #F8FAFC;
-      box-shadow: 0 0 10px rgba(2,132,199,0.2);
-    }
-    .bubble .sender-tag {
-      font-size: 0.75rem;
-      font-weight: 800;
-      color: #00F0FF;
-      margin-bottom: 4px;
-      text-transform: uppercase;
-    }
-    .bubble.user .sender-tag {
-      color: #94A3B8;
-    }
-    .input-bar {
-      margin-top: 16px;
+    .conv-item {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+    }
+    .conv-item:hover, .conv-item.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+    .conv-item .title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .conv-item .del-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.8rem;
+      padding: 2px 4px;
+    }
+    .conv-item .del-btn:hover { color: var(--red); }
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+    /* Main Workspace */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    header.topbar {
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
       gap: 10px;
     }
-    .input-bar input {
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mobile-menu-btn { display: none; }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      display: inline-block;
+    }
+    .chat-scroll {
       flex: 1;
-      background: #070B14;
-      border: 1px solid #1E293B;
-      border-radius: 8px;
-      color: #FFF;
-      padding: 12px 16px;
+      overflow-y: auto;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg-row {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .msg-card {
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      line-height: 1.6;
       font-size: 0.95rem;
+    }
+    .msg-row.user .msg-card {
+      background: var(--bg-user);
+      align-self: flex-end;
+      max-width: 85%;
+    }
+    .msg-row.jarvis .msg-card {
+      background: var(--bg-assistant);
+      border-color: rgba(0, 240, 255, 0.25);
+    }
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .msg-meta .role-label { font-weight: 800; color: var(--accent); }
+    .msg-row.user .msg-meta .role-label { color: var(--text-muted); }
+    .msg-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .msg-actions button {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .msg-actions button:hover { color: var(--accent); border-color: var(--accent); }
+    .markdown-body pre {
+      background: #0B0F19;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      margin: 10px 0;
+      position: relative;
+    }
+    .markdown-body code {
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.88em;
+    }
+    .markdown-body p { margin-bottom: 8px; }
+    .markdown-body ul, .markdown-body ol { margin-left: 20px; margin-bottom: 8px; }
+    .markdown-body table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+    .markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+    .citations-box {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .citations-box a { color: var(--accent); text-decoration: none; }
+    .citations-box a:hover { text-decoration: underline; }
+    /* Input Composer */
+    .composer-wrap {
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+      padding: 12px 18px;
+    }
+    .composer-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .composer-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+    }
+    .doc-pill {
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    textarea#msg-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      resize: none;
+      max-height: 150px;
       outline: none;
     }
-    .input-bar input:focus {
-      border-color: #00F0FF;
-      box-shadow: 0 0 10px rgba(0,240,255,0.25);
-    }
-    .input-bar button {
-      background: #0070F3;
+    textarea#msg-input:focus { border-color: var(--accent); }
+    .btn-send {
+      background: var(--accent-blue);
       color: #FFF;
-      font-weight: 700;
       border: none;
-      border-radius: 8px;
-      padding: 0 24px;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-weight: 700;
       cursor: pointer;
-      font-size: 0.9rem;
-      transition: background 0.2s;
     }
-    .input-bar button:hover {
-      background: #0056B3;
+    .btn-stop {
+      background: var(--red);
+      color: #FFF;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-mic-active {
+      background: var(--red) !important;
+      color: #FFF !important;
+      border-color: var(--red) !important;
+    }
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      width: min(440px, 92vw);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-card input, .modal-card select, .modal-card textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      padding: 8px 10px;
+      width: 100%;
+    }
+    @media (max-width: 800px) {
+      aside.sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        transform: translateX(-100%);
+      }
+      aside.sidebar.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>◈ J.A.R.V.I.S.</h1>
-      <span class="badge">WEB HUD v2.0</span>
-    </div>
-    <div class="status-pills">
-      <div class="pill"><span class="dot"></span> ONLINE</div>
-      <button onclick="toggleSpeech()" class="chip" id="speech-btn" style="padding: 5px 12px; margin: 0;">🔊 VOICE: ON</button>
-      <button onclick="toggleTheme()" class="chip" id="theme-btn" style="padding: 5px 12px; margin: 0;">🎨 THEME: CYAN</button>
-    </div>
-  </header>
-
-  <main class="main-grid">
-    <!-- Left Panel -->
-    <div class="glass-card">
-      <div style="font-size: 0.85rem; font-weight: 700; color: #00F0FF; letter-spacing: 1px; margin-bottom: 6px;">◈ HOLOGRAPHIC CORE</div>
-      <div class="avatar-wrapper">
-        <canvas id="hud-canvas" width="220" height="220"></canvas>
-        <img id="avatar-element" class="avatar-img" src="/assets/jarvis_cyan.png" alt="JARVIS Core">
-      </div>
-
-      <div style="font-size: 0.75rem; font-weight: 700; color: #94A3B8; margin-top: 8px;">VOICE SPECTRUM FREQUENCY</div>
-      <canvas id="wave-canvas"></canvas>
-
-      <button class="btn-mic" id="mic-btn" onclick="toggleVoice()">
-        <span id="mic-icon">🎙</span> <span id="mic-text">ACTIVATE VOICE (BROWSER)</span>
-      </button>
-
-      <div class="telemetry-card">
-        <div>CPU LOAD: <span id="cpu-val">--%</span></div>
-        <div>RAM UTILIZATION: <span id="ram-val">-- / -- GB</span></div>
-        <div>CLOCK: <span id="time-val">--:--</span></div>
-      </div>
-
-      <div class="chips-section">
-        <div style="font-size: 0.8rem; font-weight: 700; color: #00F0FF; margin-bottom: 2px;">QUICK COMMANDS</div>
-        <div class="chip" onclick="executeCommand('Open Notepad')">› Open Notepad</div>
-        <div class="chip" onclick="executeCommand('Open YouTube')">› Open YouTube</div>
-        <div class="chip" onclick="executeCommand('Search AI news on Google')">› Search AI news</div>
-        <div class="chip" onclick="executeCommand('System status')">› System status</div>
-        <div class="chip" onclick="executeCommand('What time is it?')">› What time is it?</div>
-      </div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand-row">
+      <img src="/assets/jarvis_cyan.png" alt="JARVIS">
+      <h1>J.A.R.V.I.S.</h1>
     </div>
 
-    <!-- Right Panel (Chat) -->
-    <div class="glass-card chat-container">
-      <div class="chat-header">
-        <span>NEURAL CONVERSATION STREAM</span>
-        <button class="badge" onclick="clearStream()" style="cursor: pointer;">Clear Stream</button>
-      </div>
+    <button class="btn-primary" onclick="startNewChat()">+ New Chat</button>
+    <input type="text" class="search-box" id="search-input" placeholder="Search conversations..." oninput="searchChats(this.value)">
 
-      <div class="chat-messages" id="chat-messages">
-        <div class="bubble jarvis">
-          <div class="sender-tag">JARVIS [ONLINE]</div>
-          Good day, sir. JARVIS Web Intelligence HUD is online and ready. You can speak via your browser microphone, click any quick command, or enter questions below.
+    <div class="conv-list" id="conv-list"></div>
+
+    <div class="sidebar-footer">
+      <button class="btn-ghost" onclick="openMemoryModal()">🧠 Memory & Preferences</button>
+      <button class="btn-ghost" onclick="clearAllChats()">🗑 Clear All Conversations</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+        <span id="user-badge">👤 Guest</span>
+        <button class="btn-ghost" id="auth-btn" onclick="openAuthModal()">Sign In</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-ghost mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+        <span class="status-dot" id="ai-dot"></span>
+        <span id="ai-status-text" style="font-size:0.85rem; font-weight:600;">JARVIS AI Ready</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn-ghost" id="voice-toggle-btn" onclick="toggleSpeechOutput()">🔊 Voice: ON</button>
+        <button class="btn-ghost" onclick="interruptSpeech()">⏹ Stop Voice</button>
+        <button class="btn-ghost" id="theme-btn" onclick="toggleTheme()">🌙 Dark</button>
+      </div>
+    </header>
+
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="msg-row jarvis">
+        <div class="msg-card">
+          <div class="msg-meta"><span class="role-label">JARVIS</span><span>Ready</span></div>
+          <div class="markdown-body">Good day. I am <strong>JARVIS</strong>, your conversational AI assistant. Ask any question, upload a document (PDF, DOCX, TXT, CSV) for analysis, enable web search for current facts, or speak using your microphone.</div>
         </div>
       </div>
+    </div>
 
-      <div class="input-bar">
-        <input type="text" id="cmd-input" placeholder="Transmit instruction or ask a question..." onkeydown="if(event.key==='Enter') sendInput()">
-        <button onclick="sendInput()">TRANSMIT</button>
+    <div class="composer-wrap">
+      <div class="composer-inner">
+        <div class="composer-tools">
+          <label class="btn-ghost" style="cursor:pointer;">
+            📎 Upload Document
+            <input type="file" id="file-upload" style="display:none" accept=".pdf,.docx,.txt,.csv,.md,.py,.js,.html,.css,.json,.sql" onchange="uploadDocument(this)">
+          </label>
+          <button class="btn-ghost" id="web-search-btn" onclick="toggleWebSearch()">🌐 Web Search: OFF</button>
+          <button class="btn-ghost" id="mic-btn" onclick="toggleVoiceInput()">🎙 Speak</button>
+          <div id="doc-pills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+        <div class="input-row">
+          <textarea id="msg-input" rows="1" placeholder="Ask JARVIS anything (Shift+Enter for new line)..." onkeydown="handleInputKey(event)"></textarea>
+          <button class="btn-send" id="send-btn" onclick="sendMessage()">Send</button>
+          <button class="btn-stop" id="stop-btn" onclick="stopGeneration()">Stop</button>
+        </div>
       </div>
     </div>
-  </main>
+  </div>
 
-  <!-- Built-in Web Scratchpad Modal -->
-  <div id="scratchpad-modal" style="display:none; position:fixed; inset:0; background:rgba(7,11,20,0.85); backdrop-filter:blur(8px); z-index:200; align-items:center; justify-content:center;">
-    <div style="background:#0D1527; border:1px solid #00F0FF; border-radius:14px; padding:20px; width:min(540px, 92vw); box-shadow:0 0 30px rgba(0,240,255,0.25);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <span style="color:#00F0FF; font-weight:800; letter-spacing:1px;">◈ JARVIS QUICK SCRATCHPAD</span>
-        <button onclick="closeScratchpad()" class="chip" style="padding:4px 10px;">✕ Close</button>
+  <!-- Auth Modal -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="modal-card">
+      <h3 style="color:var(--accent)">Account Sign In / Register</h3>
+      <input type="text" id="auth-username" placeholder="Username (min 3 chars)">
+      <input type="password" id="auth-password" placeholder="Password (min 6 chars)">
+      <input type="email" id="auth-email" placeholder="Email (optional, for registration)">
+      <div id="auth-error" style="color:var(--red); font-size:0.82rem;"></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-primary" style="flex:1" onclick="submitAuth('login')">Sign In</button>
+        <button class="btn-ghost" style="flex:1; justify-content:center" onclick="submitAuth('register')">Register</button>
       </div>
-      <textarea id="scratchpad-text" rows="10" placeholder="Type or dictate your notes here (auto-saved in browser)..." style="width:100%; background:#070B14; color:#F8FAFC; border:1px solid #1E293B; border-radius:8px; padding:12px; font-family:inherit; font-size:0.95rem; outline:none; resize:vertical;"></textarea>
+      <button class="btn-ghost" onclick="closeModal('auth-modal')">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Memory & Preferences Modal -->
+  <div class="modal-backdrop" id="memory-modal">
+    <div class="modal-card">
+      <h3 style="color:var(--accent)">Memory & Preferences</h3>
+      <label style="font-size:0.82rem;">Preferred Language
+        <input type="text" id="pref-lang" placeholder="English, Tamil, etc.">
+      </label>
+      <label style="font-size:0.82rem;">Explanation Style
+        <select id="pref-style">
+          <option value="balanced">Balanced</option>
+          <option value="concise">Concise</option>
+          <option value="detailed">Detailed with Examples</option>
+          <option value="beginner">Beginner-Friendly</option>
+        </select>
+      </label>
+      <label style="font-size:0.82rem;">Learning Interests
+        <input type="text" id="pref-interests" placeholder="Python, AI, Mathematics...">
+      </label>
+      <label style="font-size:0.82rem; display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="pref-enabled" style="width:auto;" checked> Enable Long-Term Memory
+      </label>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-primary" style="flex:1" onclick="savePreferences()">Save</button>
+        <button class="btn-ghost" onclick="closeModal('memory-modal')">Close</button>
+      </div>
     </div>
   </div>
 
   <script>
+    let authToken = localStorage.getItem('jarvis_token') || '';
+    let currentConvId = null;
+    let currentStreamId = null;
+    let abortController = null;
+    let useWebSearch = false;
+    let speechEnabled = true;
     let isListening = false;
     let recognition = null;
-    let currentTheme = 'cyan';
-    let currentState = 'IDLE'; // IDLE, LISTENING, PROCESSING, SPEAKING
-    let speechEnabled = true;
-    let chatHistory = [];
+    let messageHistory = [];
 
-    // Setup Web Speech Recognition if supported
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'en-US';
-
-      recognition.onstart = () => {
-        isListening = true;
-        currentState = 'LISTENING';
-        document.getElementById('mic-btn').classList.add('listening');
-        document.getElementById('mic-text').innerText = 'LISTENING (SPEAK NOW)...';
-      };
-
-      recognition.onresult = (event) => {
-        const text = event.results[0][0].transcript;
-        executeCommand(text);
-      };
-
-      recognition.onerror = (event) => {
-        console.error('Speech error:', event.error);
-        stopListeningState();
-      };
-
-      recognition.onend = () => {
-        stopListeningState();
-      };
+    function authHeaders(extra = {}) {
+      const h = { ...extra };
+      if (authToken) h['Authorization'] = `Bearer ${authToken}`;
+      return h;
     }
 
-    function toggleVoice() {
-      if (!recognition) {
-        alert('Web Speech Recognition is not supported by your current browser. Please use Google Chrome or Edge.');
-        return;
-      }
-      if (isListening) {
-        recognition.stop();
-      } else {
-        recognition.start();
-      }
-    }
-
-    function toggleSpeech() {
-      speechEnabled = !speechEnabled;
-      const btn = document.getElementById('speech-btn');
-      if (speechEnabled) {
-        btn.innerText = '🔊 VOICE: ON';
-        btn.style.color = '#E2E8F0';
-      } else {
-        btn.innerText = '🔇 VOICE: OFF';
-        btn.style.color = '#94A3B8';
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-        if (currentState === 'SPEAKING') currentState = 'IDLE';
-      }
-    }
-
-    function stopListeningState() {
-      isListening = false;
-      if (currentState === 'LISTENING') currentState = 'IDLE';
-      document.getElementById('mic-btn').classList.remove('listening');
-      document.getElementById('mic-text').innerText = 'ACTIVATE VOICE (BROWSER)';
-    }
-
-    function speakText(text) {
-      if (!speechEnabled) {
-        currentState = 'IDLE';
-        return;
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-        currentState = 'SPEAKING';
-        utterance.onend = () => { currentState = 'IDLE'; };
-        utterance.onerror = () => { currentState = 'IDLE'; };
-        window.speechSynthesis.speak(utterance);
-      } else {
-        currentState = 'IDLE';
-      }
-    }
-
-    function openScratchpad() {
-      const modal = document.getElementById('scratchpad-modal');
-      const area = document.getElementById('scratchpad-text');
-      area.value = localStorage.getItem('jarvis_scratchpad') || '';
-      modal.style.display = 'flex';
-      area.focus();
-    }
-
-    function closeScratchpad() {
-      const modal = document.getElementById('scratchpad-modal');
-      modal.style.display = 'none';
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const area = document.getElementById('scratchpad-text');
-      if (area) {
-        area.addEventListener('input', () => {
-          localStorage.setItem('jarvis_scratchpad', area.value);
-        });
-      }
-      updateLocalClock();
-      fetchTelemetry();
-    });
-
-    async function executeCommand(cmd) {
-      if (!cmd || !cmd.trim()) return;
-      appendMessage('user', cmd);
-      currentState = 'PROCESSING';
-
-      try {
-        const res = await fetch('/api/command', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            command: cmd,
-            history: chatHistory.slice(-8)
-          })
-        });
-        const rawText = await res.text();
-        let data;
-        try {
-          data = JSON.parse(rawText);
-        } catch (pe) {
-          data = { response: rawText, intent: 'response' };
-        }
-
-        let replyText = data.response || 'Action processed.';
-
-        // Handle client-side browser actions
-        if (data.action) {
-          if (data.action.type === 'open_url' && data.action.url) {
-            window.open(data.action.url, '_blank', 'noopener,noreferrer');
-          } else if (data.action.type === 'open_scratchpad') {
-            openScratchpad();
-          } else if (data.action.type === 'local_time') {
-            replyText = `The current time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
-          } else if (data.action.type === 'local_date') {
-            replyText = `Today is ${new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
-          }
-        }
-
-        chatHistory.push({ role: 'user', content: cmd });
-        chatHistory.push({ role: 'assistant', content: replyText });
-
-        appendMessage('jarvis', replyText, data.intent);
-        if (replyText) {
-          speakText(replyText);
-        } else {
-          currentState = 'IDLE';
-        }
-      } catch (err) {
-        appendMessage('jarvis', 'Notice: ' + err.message, 'error');
-        currentState = 'IDLE';
-      }
-    }
-
-    function sendInput() {
-      const input = document.getElementById('cmd-input');
-      const val = input.value.trim();
-      if (!val) return;
-      input.value = '';
-      executeCommand(val);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;')
-        .replace(/\n/g, '<br>');
-    }
-
-    function appendMessage(sender, text, intent) {
-      const container = document.getElementById('chat-messages');
-      const div = document.createElement('div');
-      div.className = `bubble ${sender}`;
-      const tag = sender === 'user' ? 'YOU' : `JARVIS ${intent ? '[' + intent.toUpperCase() + ']' : ''}`;
-      div.innerHTML = `<div class="sender-tag">${escapeHtml(tag)}</div><div>${escapeHtml(text)}</div>`;
-      container.appendChild(div);
-      container.scrollTop = container.scrollHeight;
-    }
-
-    function clearStream() {
-      chatHistory = [];
-      document.getElementById('chat-messages').innerHTML = '';
-      appendMessage('jarvis', 'Neural conversation stream cleared.', 'system');
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
     }
 
     function toggleTheme() {
-      const btn = document.getElementById('theme-btn');
-      const img = document.getElementById('avatar-element');
-      if (currentTheme === 'cyan') {
-        currentTheme = 'amber';
-        btn.innerText = '🎨 THEME: AMBER';
-        btn.style.color = '#FF9500';
-        img.src = '/assets/jarvis_amber.png';
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('theme-btn').innerText = next === 'dark' ? '🌙 Dark' : '☀️ Light';
+      localStorage.setItem('jarvis_theme', next);
+    }
+
+    function toggleWebSearch() {
+      useWebSearch = !useWebSearch;
+      const btn = document.getElementById('web-search-btn');
+      btn.innerText = useWebSearch ? '🌐 Web Search: ON' : '🌐 Web Search: OFF';
+      btn.style.color = useWebSearch ? 'var(--accent)' : '';
+      btn.style.borderColor = useWebSearch ? 'var(--accent)' : '';
+    }
+
+    function toggleSpeechOutput() {
+      speechEnabled = !speechEnabled;
+      document.getElementById('voice-toggle-btn').innerText = speechEnabled ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+      if (!speechEnabled) interruptSpeech();
+    }
+
+    function interruptSpeech() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function speakText(text) {
+      if (!speechEnabled || !('speechSynthesis' in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/[#*_`]/g, '');
+      const utt = new SpeechSynthesisUtterance(clean.slice(0, 800));
+      utt.rate = 1.02;
+      window.speechSynthesis.speak(utt);
+    }
+
+    // Speech-to-Text
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      recognition.onstart = () => {
+        isListening = true;
+        const btn = document.getElementById('mic-btn');
+        btn.classList.add('btn-mic-active');
+        btn.innerText = '🔴 Listening...';
+      };
+      recognition.onresult = (ev) => {
+        const text = ev.results[0][0].transcript;
+        document.getElementById('msg-input').value = text;
+        sendMessage();
+      };
+      recognition.onend = () => {
+        isListening = false;
+        const btn = document.getElementById('mic-btn');
+        btn.classList.remove('btn-mic-active');
+        btn.innerText = '🎙 Speak';
+      };
+    }
+
+    function toggleVoiceInput() {
+      if (!recognition) {
+        alert('Browser speech recognition is supported in Chrome and Edge.');
+        return;
+      }
+      interruptSpeech();
+      if (isListening) recognition.stop();
+      else recognition.start();
+    }
+
+    function renderMarkdown(text) {
+      if (typeof marked !== 'undefined') {
+        const html = marked.parse(text || '');
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        div.querySelectorAll('pre code').forEach((block) => {
+          if (typeof hljs !== 'undefined') hljs.highlightElement(block);
+        });
+        if (typeof renderMathInElement !== 'undefined') {
+          try {
+            renderMathInElement(div, {
+              delimiters: [
+                { left: '$$', right: '$$', display: true },
+                { left: '$', right: '$', display: false },
+                { left: '\\(', right: '\\)', display: false },
+                { left: '\\[', right: '\\]', display: true }
+              ]
+            });
+          } catch (e) {}
+        }
+        return div.innerHTML;
+      }
+      return (text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    }
+
+    function appendMessageUI(role, content, msgId = null, timestamp = null, citations = []) {
+      const container = document.getElementById('chat-scroll');
+      const row = document.createElement('div');
+      row.className = `msg-row ${role}`;
+      if (msgId) row.dataset.msgId = msgId;
+
+      const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const card = document.createElement('div');
+      card.className = 'msg-card';
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.innerHTML = `<span class="role-label">${role === 'user' ? 'YOU' : 'JARVIS'}</span><span>${timeStr}</span>`;
+      card.appendChild(meta);
+
+      const body = document.createElement('div');
+      body.className = 'markdown-body';
+      body.innerHTML = role === 'user' ? content.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') : renderMarkdown(content);
+      card.appendChild(body);
+
+      if (citations && citations.length > 0) {
+        const citBox = document.createElement('div');
+        citBox.className = 'citations-box';
+        citBox.innerHTML = '<strong>Sources:</strong> ' + citations.map(c =>
+          c.url ? `<a href="${c.url}" target="_blank" rel="noopener">[${c.title}]</a>` : `<span>[${c.title}]</span>`
+        ).join(' · ');
+        card.appendChild(citBox);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'msg-actions';
+      if (role === 'jarvis') {
+        const copyBtn = document.createElement('button');
+        copyBtn.innerText = '📋 Copy';
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(body.innerText);
+          copyBtn.innerText = '✓ Copied';
+          setTimeout(() => copyBtn.innerText = '📋 Copy', 1500);
+        };
+        actions.appendChild(copyBtn);
+
+        const regenBtn = document.createElement('button');
+        regenBtn.innerText = '↻ Regenerate';
+        regenBtn.onclick = () => regenerateLast();
+        actions.appendChild(regenBtn);
       } else {
-        currentTheme = 'cyan';
-        btn.innerText = '🎨 THEME: CYAN';
-        btn.style.color = '#00F0FF';
-        img.src = '/assets/jarvis_cyan.png';
+        const editBtn = document.createElement('button');
+        editBtn.innerText = '✎ Edit & Resend';
+        editBtn.onclick = () => editAndResend(row, content);
+        actions.appendChild(editBtn);
+      }
+      card.appendChild(actions);
+      row.appendChild(card);
+      container.appendChild(row);
+      container.scrollTop = container.scrollHeight;
+      return { row, body, card };
+    }
+
+    function handleInputKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
       }
     }
 
-    function updateLocalClock() {
-      const el = document.getElementById('time-val');
-      if (el) {
-        el.innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      }
-    }
-    setInterval(updateLocalClock, 1000);
+    async function sendMessage(overrideText = null, truncateFromId = null) {
+      const input = document.getElementById('msg-input');
+      const text = (overrideText !== null ? overrideText : input.value).trim();
+      if (!text) return;
+      if (overrideText === null) input.value = '';
 
-    async function fetchTelemetry() {
+      interruptSpeech();
+      const userUI = appendMessageUI('user', text);
+      const aiUI = appendMessageUI('jarvis', 'Thinking...');
+      let accumulated = '';
+      let citations = [];
+
+      currentStreamId = 'stream_' + Date.now();
+      abortController = new AbortController();
+      document.getElementById('send-btn').style.display = 'none';
+      document.getElementById('stop-btn').style.display = 'inline-block';
+
       try {
-        const res = await fetch('/api/telemetry');
+        const res = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            message: text,
+            conversation_id: currentConvId,
+            use_web_search: useWebSearch,
+            stream_id: currentStreamId,
+            truncate_from_id: truncateFromId
+          }),
+          signal: abortController.signal
+        });
+
+        if (!res.ok) {
+          // Fallback to /api/command for static/Vercel compatibility if FastAPI stream route is absent
+          const fallbackRes = await fetch('/api/command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: text, history: messageHistory.slice(-8) })
+          });
+          const fData = await fallbackRes.json();
+          const reply = fData.response || 'Processed.';
+          aiUI.body.innerHTML = renderMarkdown(reply);
+          messageHistory.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+          speakText(reply);
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const ev = JSON.parse(line.slice(6));
+            if (ev.type === 'meta') {
+              currentConvId = ev.conversation_id;
+              if (ev.user_message_id) userUI.row.dataset.msgId = ev.user_message_id;
+            } else if (ev.type === 'citations') {
+              citations = ev.citations || [];
+            } else if (ev.type === 'delta') {
+              accumulated += ev.content;
+              aiUI.body.innerHTML = renderMarkdown(accumulated);
+              document.getElementById('chat-scroll').scrollTop = document.getElementById('chat-scroll').scrollHeight;
+            } else if (ev.type === 'error') {
+              accumulated = ev.content;
+              aiUI.body.innerHTML = renderMarkdown(accumulated);
+            } else if (ev.type === 'saved' && ev.assistant_message_id) {
+              aiUI.row.dataset.msgId = ev.assistant_message_id;
+            }
+          }
+        }
+        if (citations.length > 0) {
+          const citBox = document.createElement('div');
+          citBox.className = 'citations-box';
+          citBox.innerHTML = '<strong>Sources:</strong> ' + citations.map(c =>
+            c.url ? `<a href="${c.url}" target="_blank" rel="noopener">[${c.title}]</a>` : `<span>[${c.title}]</span>`
+          ).join(' · ');
+          aiUI.card.insertBefore(citBox, aiUI.card.querySelector('.msg-actions'));
+        }
+        messageHistory.push({ role: 'user', content: text }, { role: 'assistant', content: accumulated });
+        speakText(accumulated);
+        loadConversations();
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          aiUI.body.innerHTML = renderMarkdown(accumulated + '\n\n*[Generation stopped]*');
+        } else {
+          aiUI.body.innerHTML = renderMarkdown('Error: ' + err.message);
+        }
+      } finally {
+        document.getElementById('send-btn').style.display = 'inline-block';
+        document.getElementById('stop-btn').style.display = 'none';
+        currentStreamId = null;
+      }
+    }
+
+    async function stopGeneration() {
+      if (currentStreamId) {
+        fetch(`/api/chat/cancel/${currentStreamId}`, { method: 'POST' }).catch(() => {});
+      }
+      if (abortController) abortController.abort();
+    }
+
+    function editAndResend(row, oldContent) {
+      const updated = prompt('Edit your message:', oldContent);
+      if (updated === null || !updated.trim()) return;
+      const msgId = row.dataset.msgId ? parseInt(row.dataset.msgId, 10) : null;
+      while (row.nextSibling) row.nextSibling.remove();
+      row.remove();
+      sendMessage(updated.trim(), msgId);
+    }
+
+    function regenerateLast() {
+      const users = document.querySelectorAll('.msg-row.user');
+      if (!users.length) return;
+      const lastUser = users[users.length - 1];
+      const text = lastUser.querySelector('.markdown-body').innerText;
+      const msgId = lastUser.dataset.msgId ? parseInt(lastUser.dataset.msgId, 10) : null;
+      while (lastUser.nextSibling) lastUser.nextSibling.remove();
+      lastUser.remove();
+      sendMessage(text, msgId);
+    }
+
+    async function loadConversations() {
+      try {
+        const res = await fetch('/api/conversations', { headers: authHeaders() });
+        if (!res.ok) return;
         const data = await res.json();
-        document.getElementById('cpu-val').innerText = data.cpu_percent + '%';
-        document.getElementById('ram-val').innerText = `${data.ram_used_gb} / ${data.ram_total_gb} GB (${data.ram_percent}%)`;
+        const list = document.getElementById('conv-list');
+        list.innerHTML = '';
+        (data.conversations || []).forEach(c => {
+          const item = document.createElement('div');
+          item.className = 'conv-item' + (c.id === currentConvId ? ' active' : '');
+          item.innerHTML = `<span class="title">${c.title}</span>`;
+          item.onclick = () => openConversation(c.id);
+          const del = document.createElement('button');
+          del.className = 'del-btn';
+          del.innerText = '✕';
+          del.onclick = (e) => { e.stopPropagation(); deleteConversation(c.id); };
+          item.appendChild(del);
+          list.appendChild(item);
+        });
       } catch (e) {}
     }
-    setInterval(fetchTelemetry, 5000);
 
-    // Canvas Hologram HUD Animation
-    const hudCanvas = document.getElementById('hud-canvas');
-    const hudCtx = hudCanvas.getContext('2d');
-    let angleOuter = 0;
-    let angleInner = 180;
-
-    function drawHUD() {
-      hudCtx.clearRect(0, 0, 220, 220);
-      const cx = 110, cy = 110;
-      const speed = currentState === 'LISTENING' ? 4 : (currentState === 'SPEAKING' ? 5 : 1);
-      angleOuter = (angleOuter + speed) % 360;
-      angleInner = (angleInner - speed * 1.5) % 360;
-
-      const mainColor = currentTheme === 'amber' ? '#FF9500' : (currentState === 'LISTENING' ? '#00FFA3' : '#00F0FF');
-      
-      // Outer segmented arcs
-      hudCtx.strokeStyle = mainColor;
-      hudCtx.lineWidth = 2;
-      for (let offset of [0, 90, 180, 270]) {
-        hudCtx.beginPath();
-        const start = ((angleOuter + offset) * Math.PI) / 180;
-        const end = start + (45 * Math.PI) / 180;
-        hudCtx.arc(cx, cy, 95, start, end);
-        hudCtx.stroke();
-      }
-
-      // Inner counter arcs
-      hudCtx.strokeStyle = currentTheme === 'amber' ? '#FF5500' : '#0070F3';
-      hudCtx.lineWidth = 1.5;
-      for (let offset of [30, 120, 210, 300]) {
-        hudCtx.beginPath();
-        const start = ((angleInner + offset) * Math.PI) / 180;
-        const end = start + (25 * Math.PI) / 180;
-        hudCtx.arc(cx, cy, 80, start, end);
-        hudCtx.stroke();
-      }
-
-      requestAnimationFrame(drawHUD);
+    async function openConversation(convId) {
+      currentConvId = convId;
+      const res = await fetch(`/api/conversations/${convId}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const scroll = document.getElementById('chat-scroll');
+      scroll.innerHTML = '';
+      messageHistory = [];
+      (data.messages || []).forEach(m => {
+        appendMessageUI(m.sender, m.content, m.id, m.timestamp);
+        messageHistory.push({ role: m.sender === 'jarvis' ? 'assistant' : 'user', content: m.content });
+      });
+      loadConversations();
     }
-    requestAnimationFrame(drawHUD);
 
-    // Canvas Waveform Animation
-    const waveCanvas = document.getElementById('wave-canvas');
-    const waveCtx = waveCanvas.getContext('2d');
-    let wavePhase = 0;
-
-    function drawWave() {
-      waveCanvas.width = waveCanvas.offsetWidth;
-      waveCanvas.height = waveCanvas.offsetHeight;
-      const w = waveCanvas.width;
-      const h = waveCanvas.height;
-      const midY = h / 2;
-      waveCtx.clearRect(0, 0, w, h);
-
-      const amp = currentState === 'LISTENING' ? 20 : (currentState === 'SPEAKING' ? 24 : 4);
-      const spd = currentState === 'IDLE' ? 0.05 : 0.2;
-      wavePhase += spd;
-
-      waveCtx.strokeStyle = currentTheme === 'amber' ? '#FF9500' : (currentState === 'LISTENING' ? '#00FFA3' : '#00F0FF');
-      waveCtx.lineWidth = 2;
-      waveCtx.beginPath();
-
-      for (let x = 0; x <= w; x += 4) {
-        const norm = (x / w) * 2 - 1;
-        const envelope = Math.exp(-2.5 * norm * norm);
-        const y = midY + Math.sin(x * 0.05 + wavePhase) * amp * envelope;
-        if (x === 0) waveCtx.moveTo(x, y);
-        else waveCtx.lineTo(x, y);
-      }
-      waveCtx.stroke();
-      requestAnimationFrame(drawWave);
+    async function startNewChat() {
+      currentConvId = null;
+      messageHistory = [];
+      document.getElementById('chat-scroll').innerHTML = '';
+      appendMessageUI('jarvis', 'Started a new conversation. How can I assist you?');
+      loadConversations();
     }
-    requestAnimationFrame(drawWave);
+
+    async function deleteConversation(convId) {
+      await fetch(`/api/conversations/${convId}`, { method: 'DELETE', headers: authHeaders() });
+      if (currentConvId === convId) startNewChat();
+      else loadConversations();
+    }
+
+    async function clearAllChats() {
+      if (!confirm('Clear all your saved conversations?')) return;
+      await fetch('/api/conversations', { method: 'DELETE', headers: authHeaders() });
+      startNewChat();
+    }
+
+    async function searchChats(q) {
+      if (!q.trim()) { loadConversations(); return; }
+      const res = await fetch(`/api/conversations/search?q=${encodeURIComponent(q)}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = document.getElementById('conv-list');
+      list.innerHTML = '';
+      (data.results || []).forEach(r => {
+        const item = document.createElement('div');
+        item.className = 'conv-item';
+        item.innerHTML = `<span class="title">${r.title}: ${r.content.slice(0, 28)}...</span>`;
+        item.onclick = () => openConversation(r.conversation_id);
+        list.appendChild(item);
+      });
+    }
+
+    async function uploadDocument(input) {
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      const res = await fetch('/api/documents/upload', { method: 'POST', headers: authHeaders(), body: fd });
+      const data = await res.json();
+      if (res.ok) {
+        appendMessageUI('jarvis', `Uploaded **${data.document.filename}** (${data.document.chunk_count} chunks indexed). You can now ask questions about this document.`);
+        loadDocuments();
+      } else {
+        alert(data.detail || 'Upload failed.');
+      }
+      input.value = '';
+    }
+
+    async function loadDocuments() {
+      try {
+        const res = await fetch('/api/documents', { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const box = document.getElementById('doc-pills');
+        box.innerHTML = '';
+        (data.documents || []).forEach(d => {
+          const pill = document.createElement('span');
+          pill.className = 'doc-pill';
+          pill.innerHTML = `📄 ${d.filename} <span style="cursor:pointer" onclick="deleteDoc('${d.id}')">✕</span>`;
+          box.appendChild(pill);
+        });
+      } catch (e) {}
+    }
+
+    async function deleteDoc(id) {
+      await fetch(`/api/documents/${id}`, { method: 'DELETE', headers: authHeaders() });
+      loadDocuments();
+    }
+
+    function openAuthModal() {
+      if (authToken) {
+        fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() });
+        authToken = '';
+        localStorage.removeItem('jarvis_token');
+        refreshUser();
+        return;
+      }
+      document.getElementById('auth-modal').style.display = 'flex';
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    async function submitAuth(mode) {
+      const username = document.getElementById('auth-username').value;
+      const password = document.getElementById('auth-password').value;
+      const email = document.getElementById('auth-email').value;
+      const errBox = document.getElementById('auth-error');
+      errBox.innerText = '';
+      const res = await fetch(`/api/auth/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, email })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.innerText = data.detail || 'Authentication failed';
+        return;
+      }
+      authToken = data.token;
+      localStorage.setItem('jarvis_token', authToken);
+      closeModal('auth-modal');
+      refreshUser();
+      startNewChat();
+    }
+
+    async function refreshUser() {
+      try {
+        const res = await fetch('/api/auth/me', { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('user-badge').innerText = `👤 ${data.user.username}`;
+        document.getElementById('auth-btn').innerText = data.authenticated ? 'Sign Out' : 'Sign In';
+        loadConversations();
+        loadDocuments();
+      } catch (e) {}
+    }
+
+    async function openMemoryModal() {
+      const res = await fetch('/api/memory/preferences', { headers: authHeaders() });
+      if (res.ok) {
+        const p = await res.json();
+        document.getElementById('pref-lang').value = p.preferred_language || 'English';
+        document.getElementById('pref-style').value = p.explanation_style || 'balanced';
+        document.getElementById('pref-interests').value = p.interests || '';
+        document.getElementById('pref-enabled').checked = p.memory_enabled !== false;
+      }
+      document.getElementById('memory-modal').style.display = 'flex';
+    }
+
+    async function savePreferences() {
+      await fetch('/api/memory/preferences', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          preferred_language: document.getElementById('pref-lang').value,
+          explanation_style: document.getElementById('pref-style').value,
+          interests: document.getElementById('pref-interests').value,
+          memory_enabled: document.getElementById('pref-enabled').checked
+        })
+      });
+      closeModal('memory-modal');
+    }
+
+    async function checkAIStatus() {
+      try {
+        const res = await fetch('/api/ai/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        const dot = document.getElementById('ai-dot');
+        const txt = document.getElementById('ai-status-text');
+        if (data.configured) {
+          dot.style.background = 'var(--green)';
+          txt.innerText = `OpenAI Ready (${data.model})`;
+        } else {
+          dot.style.background = '#F59E0B';
+          txt.innerText = `${data.message} (Local/RAG Mode)`;
+        }
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem('jarvis_theme');
+      if (savedTheme === 'light') toggleTheme();
+      refreshUser();
+      checkAIStatus();
+    });
   </script>
 </body>
 </html>
