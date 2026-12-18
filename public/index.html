@@ -282,6 +282,7 @@
     </div>
     <div class="status-pills">
       <div class="pill"><span class="dot"></span> ONLINE</div>
+      <button onclick="toggleSpeech()" class="chip" id="speech-btn" style="padding: 5px 12px; margin: 0;">🔊 VOICE: ON</button>
       <button onclick="configureApiKey()" class="chip" id="key-btn" style="padding: 5px 12px; margin: 0;">🔑 CONNECT AI KEY</button>
       <button onclick="toggleTheme()" class="chip" id="theme-btn" style="padding: 5px 12px; margin: 0;">🎨 THEME: CYAN</button>
     </div>
@@ -329,7 +330,7 @@
       <div class="chat-messages" id="chat-messages">
         <div class="bubble jarvis">
           <div class="sender-tag">JARVIS [ONLINE]</div>
-          Good day, sir. JARVIS Web Intelligence HUD is online and ready on http://localhost:8080. You can speak via your browser microphone or enter queries below.
+          Good day, sir. JARVIS Web Intelligence HUD is online and ready. You can speak via your browser microphone, click any quick command, or enter questions below.
         </div>
       </div>
 
@@ -340,11 +341,24 @@
     </div>
   </main>
 
+  <!-- Built-in Web Scratchpad Modal -->
+  <div id="scratchpad-modal" style="display:none; position:fixed; inset:0; background:rgba(7,11,20,0.85); backdrop-filter:blur(8px); z-index:200; align-items:center; justify-content:center;">
+    <div style="background:#0D1527; border:1px solid #00F0FF; border-radius:14px; padding:20px; width:min(540px, 92vw); box-shadow:0 0 30px rgba(0,240,255,0.25);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span style="color:#00F0FF; font-weight:800; letter-spacing:1px;">◈ JARVIS QUICK SCRATCHPAD</span>
+        <button onclick="closeScratchpad()" class="chip" style="padding:4px 10px;">✕ Close</button>
+      </div>
+      <textarea id="scratchpad-text" rows="10" placeholder="Type or dictate your notes here (auto-saved in browser)..." style="width:100%; background:#070B14; color:#F8FAFC; border:1px solid #1E293B; border-radius:8px; padding:12px; font-family:inherit; font-size:0.95rem; outline:none; resize:vertical;"></textarea>
+    </div>
+  </div>
+
   <script>
     let isListening = false;
     let recognition = null;
     let currentTheme = 'cyan';
     let currentState = 'IDLE'; // IDLE, LISTENING, PROCESSING, SPEAKING
+    let speechEnabled = true;
+    let chatHistory = [];
 
     // Setup Web Speech Recognition if supported
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -388,14 +402,32 @@
       }
     }
 
+    function toggleSpeech() {
+      speechEnabled = !speechEnabled;
+      const btn = document.getElementById('speech-btn');
+      if (speechEnabled) {
+        btn.innerText = '🔊 VOICE: ON';
+        btn.style.color = '#E2E8F0';
+      } else {
+        btn.innerText = '🔇 VOICE: OFF';
+        btn.style.color = '#94A3B8';
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (currentState === 'SPEAKING') currentState = 'IDLE';
+      }
+    }
+
     function stopListeningState() {
       isListening = false;
-      currentState = 'IDLE';
+      if (currentState === 'LISTENING') currentState = 'IDLE';
       document.getElementById('mic-btn').classList.remove('listening');
       document.getElementById('mic-text').innerText = 'ACTIVATE VOICE (BROWSER)';
     }
 
     function speakText(text) {
+      if (!speechEnabled) {
+        currentState = 'IDLE';
+        return;
+      }
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
@@ -405,8 +437,35 @@
         utterance.onend = () => { currentState = 'IDLE'; };
         utterance.onerror = () => { currentState = 'IDLE'; };
         window.speechSynthesis.speak(utterance);
+      } else {
+        currentState = 'IDLE';
       }
     }
+
+    function openScratchpad() {
+      const modal = document.getElementById('scratchpad-modal');
+      const area = document.getElementById('scratchpad-text');
+      area.value = localStorage.getItem('jarvis_scratchpad') || '';
+      modal.style.display = 'flex';
+      area.focus();
+    }
+
+    function closeScratchpad() {
+      const modal = document.getElementById('scratchpad-modal');
+      modal.style.display = 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const area = document.getElementById('scratchpad-text');
+      if (area) {
+        area.addEventListener('input', () => {
+          localStorage.setItem('jarvis_scratchpad', area.value);
+        });
+      }
+      updateKeyButton();
+      updateLocalClock();
+      fetchTelemetry();
+    });
 
     async function executeCommand(cmd) {
       if (!cmd || !cmd.trim()) return;
@@ -418,21 +477,46 @@
         const res = await fetch('/api/command', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ command: cmd, apiKey: savedKey })
+          body: JSON.stringify({
+            command: cmd,
+            apiKey: savedKey,
+            history: chatHistory.slice(-8)
+          })
         });
         const rawText = await res.text();
         let data;
         try {
           data = JSON.parse(rawText);
-        } catch(pe) {
+        } catch (pe) {
           data = { response: rawText, intent: 'response' };
         }
-        appendMessage('jarvis', data.response || 'Action processed.', data.intent);
-        if (data.response) {
-          speakText(data.response);
+
+        let replyText = data.response || 'Action processed.';
+
+        // Handle client-side browser actions
+        if (data.action) {
+          if (data.action.type === 'open_url' && data.action.url) {
+            window.open(data.action.url, '_blank', 'noopener,noreferrer');
+          } else if (data.action.type === 'open_scratchpad') {
+            openScratchpad();
+          } else if (data.action.type === 'local_time') {
+            replyText = `The current time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
+          } else if (data.action.type === 'local_date') {
+            replyText = `Today is ${new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+          }
+        }
+
+        chatHistory.push({ role: 'user', content: cmd });
+        chatHistory.push({ role: 'assistant', content: replyText });
+
+        appendMessage('jarvis', replyText, data.intent);
+        if (replyText) {
+          speakText(replyText);
+        } else {
+          currentState = 'IDLE';
         }
       } catch (err) {
-        appendMessage('jarvis', 'Notice: ' + err.message);
+        appendMessage('jarvis', 'Notice: ' + err.message, 'error');
         currentState = 'IDLE';
       }
     }
@@ -444,9 +528,9 @@
         localStorage.setItem('jarvis_openai_key', key.trim());
         updateKeyButton();
         if (key.trim()) {
-          appendMessage('jarvis', 'OpenAI API Key connected. Full GPT conversational intelligence is now active.');
+          appendMessage('jarvis', 'OpenAI API Key connected. Full GPT conversational intelligence is now active.', 'system');
         } else {
-          appendMessage('jarvis', 'OpenAI API Key cleared.');
+          appendMessage('jarvis', 'OpenAI API Key cleared.', 'system');
         }
       }
     }
@@ -465,8 +549,6 @@
         btn.style.borderColor = '#334155';
       }
     }
-    window.addEventListener('DOMContentLoaded', updateKeyButton);
-    }
 
     function sendInput() {
       const input = document.getElementById('cmd-input');
@@ -476,19 +558,30 @@
       executeCommand(val);
     }
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/\n/g, '<br>');
+    }
+
     function appendMessage(sender, text, intent) {
       const container = document.getElementById('chat-messages');
       const div = document.createElement('div');
       div.className = `bubble ${sender}`;
       const tag = sender === 'user' ? 'YOU' : `JARVIS ${intent ? '[' + intent.toUpperCase() + ']' : ''}`;
-      div.innerHTML = `<div class="sender-tag">${tag}</div><div>${text}</div>`;
+      div.innerHTML = `<div class="sender-tag">${escapeHtml(tag)}</div><div>${escapeHtml(text)}</div>`;
       container.appendChild(div);
       container.scrollTop = container.scrollHeight;
     }
 
     function clearStream() {
+      chatHistory = [];
       document.getElementById('chat-messages').innerHTML = '';
-      appendMessage('jarvis', 'Neural conversation stream cleared.');
+      appendMessage('jarvis', 'Neural conversation stream cleared.', 'system');
     }
 
     function toggleTheme() {
@@ -507,16 +600,23 @@
       }
     }
 
-    // Telemetry Poller
-    setInterval(async () => {
+    function updateLocalClock() {
+      const el = document.getElementById('time-val');
+      if (el) {
+        el.innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+    }
+    setInterval(updateLocalClock, 1000);
+
+    async function fetchTelemetry() {
       try {
         const res = await fetch('/api/telemetry');
         const data = await res.json();
         document.getElementById('cpu-val').innerText = data.cpu_percent + '%';
         document.getElementById('ram-val').innerText = `${data.ram_used_gb} / ${data.ram_total_gb} GB (${data.ram_percent}%)`;
-        document.getElementById('time-val').innerText = data.time;
       } catch (e) {}
-    }, 3000);
+    }
+    setInterval(fetchTelemetry, 5000);
 
     // Canvas Hologram HUD Animation
     const hudCanvas = document.getElementById('hud-canvas');
