@@ -20,6 +20,12 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from utils.config import sanitize_api_key, validate_api_key
+from prompts.jarvis_system import JARVIS_SYSTEM_PROMPT
+from backend.domain_expert import (
+    solve_calculus_or_math,
+    solve_engineering_or_medical,
+    solve_programming_query,
+)
 
 app = Flask(__name__)
 
@@ -348,7 +354,16 @@ def handle_command():
             "action_taken": False,
         })
 
-    # 5. OpenAI GPT API (strictly from backend environment variable, validated before sending)
+    # 5. Deterministic Symbolic Calculus, Engineering & Clinical Calculators
+    calc_res = solve_calculus_or_math(cleaned)
+    if calc_res:
+        return jsonify(calc_res)
+
+    eng_med_res = solve_engineering_or_medical(cleaned)
+    if eng_med_res:
+        return jsonify(eng_med_res)
+
+    # 6. OpenAI GPT API (strictly from backend environment variable, validated before sending)
     api_key = sanitize_api_key(os.environ.get("OPENAI_API_KEY", ""))
     key_ok, key_code, _ = validate_api_key(api_key)
     if key_ok:
@@ -359,11 +374,7 @@ def handle_command():
             messages = [
                 {
                     "role": "system",
-                    "content": (
-                        "You are J.A.R.V.I.S., a sophisticated, articulate, polite, and brilliant "
-                        "AI virtual assistant inspired by Tony Stark's system. Deliver concise, "
-                        "insightful, and helpful answers suitable for voice playback."
-                    ),
+                    "content": JARVIS_SYSTEM_PROMPT,
                 }
             ]
             if isinstance(history, list):
@@ -428,6 +439,11 @@ def handle_command():
                 "response": f"The result is {val}.",
                 "action_taken": False,
             })
+
+    # 6.5 Programming & Algorithm Code Templates
+    prog_res = solve_programming_query(cleaned)
+    if prog_res:
+        return jsonify(prog_res)
 
     # 7. Jokes
     if re.search(r"\b(joke|make me laugh|funny)\b", cleaned, re.IGNORECASE):

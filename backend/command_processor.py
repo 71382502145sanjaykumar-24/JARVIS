@@ -17,6 +17,7 @@ from backend.browser_controller import browser_controller
 from backend.automation_engine import automation_engine
 from backend.ai_engine import ai_engine
 from backend.voice_engine import voice_engine
+from backend.domain_expert import solve_calculus_or_math, solve_engineering_or_medical
 from database.db_manager import db
 
 class CommandProcessor:
@@ -155,14 +156,22 @@ class CommandProcessor:
                 "action_taken": type_res["success"]
             }
 
-        # 10. Conversational / General Intelligence Query via AI Engine
+        # 10. Symbolic Calculus, Engineering & Clinical Calculators, or AI Engine
         else:
-            response_text = ai_engine.generate_response(cleaned_text, conversation_id=conversation_id)
-            result = {
-                "intent": "ai_conversation",
-                "response": response_text,
-                "action_taken": False
-            }
+            calc_res = solve_calculus_or_math(cleaned_text)
+            if calc_res:
+                result = calc_res
+            else:
+                eng_med_res = solve_engineering_or_medical(cleaned_text)
+                if eng_med_res:
+                    result = eng_med_res
+                else:
+                    response_text = ai_engine.generate_response(cleaned_text, conversation_id=conversation_id)
+                    result = {
+                        "intent": "ai_conversation",
+                        "response": response_text,
+                        "action_taken": False
+                    }
 
         # Save assistant message to database
         if conversation_id and result.get("response"):

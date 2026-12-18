@@ -125,3 +125,35 @@ def test_web_search_live_or_graceful():
     if res["success"]:
         assert len(res["results"]) >= 1
         assert res["results"][0]["url"].startswith("http")
+
+
+def test_domain_expert_calculus_medical_and_programming():
+    from backend.domain_expert import (
+        solve_calculus_or_math,
+        solve_engineering_or_medical,
+        solve_programming_query,
+    )
+
+    d = solve_calculus_or_math("differentiate x^3 + 2*x")
+    assert d is not None
+    assert "3*x**2 + 2" in d["response"]
+
+    integ = solve_calculus_or_math("integrate x^2 from 0 to 3")
+    assert integ is not None
+    assert "9" in integ["response"]
+
+    lim = solve_calculus_or_math("limit of sin(x)/x as x approaches 0")
+    assert lim is not None
+    assert "`1`" in lim["response"]
+
+    eq = solve_calculus_or_math("solve x^2 - 5*x + 6 = 0")
+    assert eq is not None
+    assert "2" in eq["response"] and "3" in eq["response"]
+
+    bmi = solve_engineering_or_medical("bmi weight 70 height 1.75")
+    assert bmi is not None
+    assert "22.86" in bmi["response"]
+
+    code = solve_programming_query("write a python program for binary search")
+    assert code is not None
+    assert "def binary_search" in code["response"]
