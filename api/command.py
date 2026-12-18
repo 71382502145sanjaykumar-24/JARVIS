@@ -11,7 +11,15 @@ import random
 import datetime
 import urllib.parse
 import urllib.request
+from pathlib import Path
+import sys
 from flask import Flask, request, jsonify
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from utils.config import sanitize_api_key, validate_api_key
 
 app = Flask(__name__)
 
@@ -108,7 +116,6 @@ def handle_command():
 
     data = request.get_json(silent=True) or {}
     raw_cmd = data.get("command", "").strip()
-    user_api_key = data.get("apiKey", "").strip()
     history = data.get("history", [])
 
     if not raw_cmd:
@@ -204,13 +211,14 @@ def handle_command():
             "action_taken": False,
         })
 
-    # 5. OpenAI GPT API (if key is configured via UI or Vercel Env)
-    api_key = user_api_key or os.environ.get("OPENAI_API_KEY", "")
-    if api_key and len(api_key) > 10:
+    # 5. OpenAI GPT API (strictly from backend environment variable, validated before sending)
+    api_key = sanitize_api_key(os.environ.get("OPENAI_API_KEY", ""))
+    key_ok, key_code, _ = validate_api_key(api_key)
+    if key_ok:
         try:
             import openai
             client = openai.OpenAI(api_key=api_key)
-            model_name = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+            model_name = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
             messages = [
                 {
                     "role": "system",
@@ -241,10 +249,35 @@ def handle_command():
                 "response": reply,
                 "action_taken": False,
             })
-        except Exception as e:
+        except openai.AuthenticationError:
             return jsonify({
                 "intent": "ai_error",
-                "response": f"OpenAI API Notice: {str(e)}",
+                "response": "Invalid API Key: OpenAI rejected the configured backend API key (HTTP 401).",
+                "action_taken": False,
+            })
+        except openai.PermissionDeniedError:
+            return jsonify({
+                "intent": "ai_error",
+                "response": "API Permission Error: Backend key lacks permission for the selected model (HTTP 403).",
+                "action_taken": False,
+            })
+        except openai.RateLimitError:
+            return jsonify({
+                "intent": "ai_error",
+                "response": "API Rate Limit Reached: Quota exceeded or rate limit hit (HTTP 429).",
+                "action_taken": False,
+            })
+        except (openai.APIConnectionError, openai.APITimeoutError):
+            return jsonify({
+                "intent": "ai_error",
+                "response": "Internet Connection Failed: Unable to reach OpenAI servers.",
+                "action_taken": False,
+            })
+        except Exception as e:
+            safe_err = re.sub(r"(sk-[a-zA-Z0-9_\-]{8,})|(Bearer\s+[a-zA-Z0-9_\-\.]{8,})", "[REDACTED_API_KEY]", str(e))
+            return jsonify({
+                "intent": "ai_error",
+                "response": f"OpenAI API Notice: {safe_err}",
                 "action_taken": False,
             })
 

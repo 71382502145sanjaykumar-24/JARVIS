@@ -1,6 +1,7 @@
 import os
+import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
@@ -14,6 +15,57 @@ else:
     load_dotenv(override=True)
 
 
+PLACEHOLDER_KEYS = {
+    "your_openai_api_key_here",
+    "your_actual_secret_key",
+    "sk-your-openai-api-key-here",
+}
+
+
+def sanitize_api_key(raw_key: Optional[str]) -> str:
+    """Safely strips whitespace, newlines, and accidental surrounding quotes from an API key."""
+    if not raw_key:
+        return ""
+    cleaned = raw_key.replace("\r", "").replace("\n", "").strip()
+    if (cleaned.startswith('"') and cleaned.endswith('"')) or (cleaned.startswith("'") and cleaned.endswith("'")):
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
+
+
+def validate_api_key(raw_key: Optional[str]) -> Tuple[bool, str, str]:
+    """
+    Validates an OpenAI API key before sending any network request.
+    Returns (is_valid, status_code, human_readable_message).
+    Never includes the secret key in the returned message.
+    """
+    key = sanitize_api_key(raw_key)
+    if not key or key.lower() in PLACEHOLDER_KEYS:
+        return False, "missing", "API Key Missing"
+
+    lower = key.lower()
+    if (
+        lower.startswith("http://")
+        or lower.startswith("https://")
+        or lower.startswith("www.")
+        or "://" in lower
+        or "platform.openai.com" in lower
+    ):
+        return (
+            False,
+            "url_detected",
+            "API Key Appears to Be a URL: Please provide your OpenAI secret key (starts with 'sk-'), not a web URL.",
+        )
+
+    if any(ch.isspace() for ch in key) or not key.startswith("sk-") or len(key) < 20:
+        return (
+            False,
+            "malformed",
+            "Invalid API Key: OpenAI secret keys must start with 'sk-' and contain no spaces.",
+        )
+
+    return True, "valid", "API Key format valid."
+
+
 class JarvisConfig(BaseModel):
     """Central configuration for JARVIS Assistant."""
     
@@ -24,8 +76,8 @@ class JarvisConfig(BaseModel):
     db_path: Path = BASE_DIR / "database" / "jarvis.db"
 
     # AI Configuration
-    openai_api_key: str = Field(default_factory=lambda: os.getenv("OPENAI_API_KEY", "").strip())
-    openai_model: str = Field(default_factory=lambda: os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip())
+    openai_api_key: str = Field(default_factory=lambda: sanitize_api_key(os.getenv("OPENAI_API_KEY", "")))
+    openai_model: str = Field(default_factory=lambda: os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini")
     temperature: float = 0.7
     max_tokens: int = 1000
 
@@ -53,14 +105,22 @@ class JarvisConfig(BaseModel):
     start_minimized: bool = Field(default_factory=lambda: os.getenv("START_MINIMIZED", "false").lower() == "true")
 
     def has_valid_api_key(self) -> bool:
-        """Check if an OpenAI API key is set and not empty or placeholder."""
-        key = self.openai_api_key
-        return bool(key and key != "your_openai_api_key_here" and len(key) > 10)
+        """Check if an OpenAI API key is set, well-formed, and not a URL or placeholder."""
+        is_valid, _, _ = validate_api_key(self.openai_api_key)
+        return is_valid
+
+    def get_api_key_validation(self) -> Tuple[bool, str, str]:
+        """Returns (is_valid, status_code, message) for the configured OpenAI API key."""
+        return validate_api_key(self.openai_api_key)
 
     def update_and_persist(self, **kwargs):
         """Update in-memory config and update .env file."""
         for key, value in kwargs.items():
             if hasattr(self, key):
+                if key == "openai_api_key":
+                    value = sanitize_api_key(value)
+                elif key == "openai_model" and isinstance(value, str):
+                    value = value.strip() or "gpt-4.1-mini"
                 setattr(self, key, value)
         
         # Persist updated values into .env

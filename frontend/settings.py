@@ -7,7 +7,7 @@ import customtkinter as ctk
 import tkinter as tk
 from tkinter import messagebox
 from typing import Optional, Callable
-from utils.config import config
+from utils.config import config, sanitize_api_key, validate_api_key
 from utils.logger import logger
 from utils.permissions import permissions
 from backend.ai_engine import ai_engine
@@ -111,7 +111,7 @@ class SettingsView(ctk.CTkFrame):
 
         self.model_combo = ctk.CTkComboBox(
             scroll,
-            values=["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
+            values=["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
             width=260,
             fg_color="#111A2E",
             border_color="#1E293B"
@@ -152,20 +152,25 @@ class SettingsView(ctk.CTkFrame):
         self.lbl_ai_status.configure(text="Testing OpenAI API connection...", text_color=COLOR_CYAN)
         self.update_idletasks()
         
-        # Temporarily use entered key
-        old_key = config.openai_api_key
-        config.openai_api_key = self.entry_key.get().strip()
-        config.openai_model = self.model_combo.get().strip()
+        entered_key = sanitize_api_key(self.entry_key.get())
+        entered_model = self.model_combo.get().strip() or "gpt-4.1-mini"
         
-        status = ai_engine.test_connection()
+        status = ai_engine.test_connection(api_key=entered_key, model=entered_model)
         if status["success"]:
             self.lbl_ai_status.configure(text=f"✓ {status['message']}", text_color=COLOR_GREEN)
         else:
             self.lbl_ai_status.configure(text=f"✕ {status['message']}", text_color=COLOR_RED)
 
     def _save_ai_settings(self):
-        new_key = self.entry_key.get().strip()
-        new_model = self.model_combo.get().strip()
+        new_key = sanitize_api_key(self.entry_key.get())
+        new_model = self.model_combo.get().strip() or "gpt-4.1-mini"
+
+        if new_key:
+            is_valid, _, msg = validate_api_key(new_key)
+            if not is_valid:
+                self.lbl_ai_status.configure(text=f"✕ {msg}", text_color=COLOR_RED)
+                return
+
         config.update_and_persist(openai_api_key=new_key, openai_model=new_model)
         ai_engine.refresh_client()
         self.lbl_ai_status.configure(text="✓ AI settings saved successfully.", text_color=COLOR_GREEN)
